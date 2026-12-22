@@ -11,10 +11,10 @@ export const ChatBot = () => {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex flex-col  flex-1 gap-3 mb-10 overflow-y-auto">
+      <div className="flex flex-col flex-1 gap-3 mb-3 overflow-y-auto">
         <ChatMessages messages={messages} />
         {isBotTyping && <TypingIndicator />}
-        {error && <p className="text-red-500">Error: {error}</p>}
+        {error && <p className="text-red-500">{error}</p>}
       </div>
       <ChatForm setMessages={setMessages} setIsBotTyping={setIsBotTyping} setError={setError} />
     </div>

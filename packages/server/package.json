@@ -5,12 +5,21 @@
   "private": true,
   "scripts": {
     "start": "bun index.ts",
-    "dev": "bun --watch index.ts"
+    "dev": "bun --watch index.ts",
+    "test": "jest",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "bun prisma/seed.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/express": "^5.0.3",
-    "prisma": "^6.16.3"
+    "@types/jest": "^30.0.0",
+    "jest": "^30",
+    "jest-mock-extended": "^4",
+    "prisma": "^6.16.3",
+    "ts-jest": "^29"
   },
   "peerDependencies": {
     "typescript": "^5"
@@ -20,6 +29,6 @@
     "dayjs": "^1.11.18",
     "dotenv": "^17.2.2",
     "express": "^5.1.0",
-    "openai": "^5.20.2"
+    "openai": "^6"
   }
 }

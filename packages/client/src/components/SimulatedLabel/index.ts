@@ -1,0 +1,1 @@
+export { SimulatedLabel } from './SimulatedLabel';

@@ -2,11 +2,12 @@ import type { Request, Response } from 'express';
 import { productRepository } from '../repositories/product';
 import { reviewRepository } from '../repositories/review';
 import { reviewService } from '../services/review';
+import { sendAiError } from '../utils/aiError';
 
 const getReviews = async (req: Request, res: Response) => {
   const productId = Number(req.params.id);
 
-  if (isNaN(productId)) {
+  if (!Number.isInteger(productId)) {
     res.status(400).json({ error: 'Invalid product ID' });
     return;
   }
@@ -19,7 +20,6 @@ const getReviews = async (req: Request, res: Response) => {
     const reviews = await reviewRepository.getReviews(productId);
     const summary = await reviewRepository.getReviewSummary(productId);
 
-    console.log('Fetched summary:', summary);
     res.json({
       summary,
       reviews,
@@ -33,7 +33,7 @@ const getReviews = async (req: Request, res: Response) => {
 const summarizeReviews = async (req: Request, res: Response) => {
   const productId = Number(req.params.id);
 
-  if (isNaN(productId)) {
+  if (!Number.isInteger(productId)) {
     res.status(400).json({ error: 'Invalid product ID' });
     return;
   }
@@ -51,11 +51,9 @@ const summarizeReviews = async (req: Request, res: Response) => {
   }
 
   try {
-    const summary = await reviewService.summarizeReviews(productId);
-    res.json({ summary });
+    res.json(await reviewService.summarizeReviews(productId));
   } catch (error) {
-    console.error('Error fetching reviews:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    sendAiError(res, error);
   }
 };
 
