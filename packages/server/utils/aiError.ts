@@ -24,7 +24,15 @@ export const sendAiError = (res: Response, error: unknown) => {
 
   console.error('[AI_API_ERROR]:', error instanceof Error ? error.message : error);
 
-  switch (getErrorStatus(error)) {
+  // OpenAI vraća 429 i kada na nalogu nema kredita, pa se to razlikuje po tipu greške.
+  const status = getErrorStatus(error);
+  if (status === 402 || (error as { type?: string })?.type === 'insufficient_quota') {
+    return res
+      .status(503)
+      .json({ error: 'Na AI nalogu nema kredita. Dopunite nalog pa pokušajte ponovo.' });
+  }
+
+  switch (status) {
     case 429:
       return res.status(429).json({ error: 'Server je trenutno preopterećen. Pokušajte kasnije.' });
     case 401:

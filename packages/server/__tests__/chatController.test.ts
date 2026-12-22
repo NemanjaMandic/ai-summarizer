@@ -115,6 +115,19 @@ describe('Chat Controller Unit Tests', () => {
     });
   });
 
+  it('treba da razlikuje potrosen kredit od Rate Limit greske', async () => {
+    mockOpenAICreate.mockRejectedValueOnce(
+      Object.assign(new Error('No credits'), { status: 429, type: 'insufficient_quota' }),
+    );
+
+    await chatController.sendMessage(createRequest({ prompt: 'Zdravo', conversationId }), res);
+
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.json).toHaveBeenCalledWith({
+      error: 'Na AI nalogu nema kredita. Dopunite nalog pa pokušajte ponovo.',
+    });
+  });
+
   it('treba da vrati HTTP 503 bez poziva modela kada kljuc nije unet', async () => {
     jest.mocked(aiKeysRepository.getKeys).mockReturnValue({});
 
