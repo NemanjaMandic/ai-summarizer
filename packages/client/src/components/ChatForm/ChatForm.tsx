@@ -35,7 +35,10 @@ export const ChatForm = ({ setMessages, setIsBotTyping, setError }: ChatFormProp
         prompt,
         conversationId: conversationId.current,
       });
-      setMessages((prev) => [...prev, { content: data.message, role: 'bot' }]);
+      setMessages((prev) => [
+        ...prev,
+        { content: data.message, role: 'bot', simulated: data.simulated },
+      ]);
       setError(null);
       notificationAudio.play();
     } catch (error: unknown) {

@@ -3,13 +3,13 @@ import { type DeepMockProxy, mockReset } from 'jest-mock-extended';
 import { mockOpenAICreate } from '../__mocks__/openai';
 import { chatController } from '../controllers/chatController';
 import type { PrismaClient } from '../generated/prisma';
-import { aiKeysRepository } from '../repositories/aiKeys';
+import { aiSettingsRepository } from '../repositories/aiSettings';
 import { clearConversations } from '../repositories/conversation';
 import { prisma } from '../repositories/prisma';
 
 jest.mock('../repositories/prisma');
-jest.mock('../repositories/aiKeys', () => ({
-  aiKeysRepository: { getKeys: jest.fn() },
+jest.mock('../repositories/aiSettings', () => ({
+  aiSettingsRepository: { getSettings: jest.fn() },
 }));
 
 const prismaMock = prisma as unknown as DeepMockProxy<PrismaClient>;
@@ -27,8 +27,8 @@ describe('Chat Controller Unit Tests', () => {
   beforeEach(() => {
     mockReset(prismaMock);
     jest
-      .mocked(aiKeysRepository.getKeys)
-      .mockReturnValue({ openaiApiKey: 'test-key', hfToken: 'test-token' });
+      .mocked(aiSettingsRepository.getSettings)
+      .mockReturnValue({ mode: 'api', openaiApiKey: 'test-key', hfToken: 'test-token' });
     mockOpenAICreate.mockReset();
     clearConversations();
     jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -63,7 +63,10 @@ describe('Chat Controller Unit Tests', () => {
     );
 
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({ message: 'Garancija je 24 meseca.' });
+    expect(res.json).toHaveBeenCalledWith({
+      message: 'Garancija je 24 meseca.',
+      simulated: false,
+    });
   });
 
   it('treba da posalje modelu pravila prodavnice i proizvode iz baze', async () => {
@@ -117,19 +120,35 @@ describe('Chat Controller Unit Tests', () => {
 
   it('treba da razlikuje potrosen kredit od Rate Limit greske', async () => {
     mockOpenAICreate.mockRejectedValueOnce(
-      Object.assign(new Error('No credits'), { status: 429, type: 'insufficient_quota' }),
+      Object.assign(new Error('No credits'), { status: 429, code: 'credit_balance_exhausted' }),
     );
 
     await chatController.sendMessage(createRequest({ prompt: 'Zdravo', conversationId }), res);
 
     expect(res.status).toHaveBeenCalledWith(503);
     expect(res.json).toHaveBeenCalledWith({
-      error: 'Na AI nalogu nema kredita. Dopunite nalog pa pokušajte ponovo.',
+      error:
+        'Na AI nalogu nema kredita ili je dostignut limit potrošnje. Dopunite nalog ili izaberite drugi režim.',
     });
   });
 
+  it('treba da u demo rezimu vrati oznacen pripremljen odgovor bez poziva modela', async () => {
+    jest.mocked(aiSettingsRepository.getSettings).mockReturnValue({ mode: 'demo' });
+
+    await chatController.sendMessage(
+      createRequest({ prompt: 'Kolika je garancija?', conversationId }),
+      res,
+    );
+
+    expect(res.json).toHaveBeenCalledWith({
+      message: expect.stringContaining('24 meseca'),
+      simulated: true,
+    });
+    expect(mockOpenAICreate).not.toHaveBeenCalled();
+  });
+
   it('treba da vrati HTTP 503 bez poziva modela kada kljuc nije unet', async () => {
-    jest.mocked(aiKeysRepository.getKeys).mockReturnValue({});
+    jest.mocked(aiSettingsRepository.getSettings).mockReturnValue({ mode: 'api' });
 
     await chatController.sendMessage(createRequest({ prompt: 'Zdravo', conversationId }), res);
 

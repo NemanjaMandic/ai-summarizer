@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
-import { aiKeysSchema } from '../constants';
-import { aiKeysRepository } from '../repositories/aiKeys';
+import { aiSettingsSchema } from '../constants';
+import { aiSettingsRepository } from '../repositories/aiSettings';
+import { clearConversations } from '../repositories/conversation';
 
 const LOCAL_ADDRESSES = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 
@@ -13,20 +14,25 @@ const requireLocal = (req: Request, res: Response, next: NextFunction) => {
   next();
 };
 
-// Vraća samo da li ključ postoji, nikada sam ključ.
-const getStatus = (_req: Request, res: Response) => {
-  const { openaiApiKey, hfToken } = aiKeysRepository.getKeys();
-  res.json({ chatbot: Boolean(openaiApiKey), summaries: Boolean(hfToken) });
+// Za ključeve vraća samo da li postoje, nikada sam ključ.
+const getSettings = (_req: Request, res: Response) => {
+  const { mode, openaiApiKey, hfToken } = aiSettingsRepository.getSettings();
+  res.json({ mode, hasOpenaiApiKey: Boolean(openaiApiKey), hasHfToken: Boolean(hfToken) });
 };
 
-const saveKeys = (req: Request, res: Response) => {
-  const { success, data } = aiKeysSchema.safeParse(req.body);
+const saveSettings = (req: Request, res: Response) => {
+  const { success, data } = aiSettingsSchema.safeParse(req.body);
   if (!success) {
-    res.status(400).json({ error: 'Ključ nije u ispravnom formatu.' });
+    res.status(400).json({ error: 'Podešavanja nisu u ispravnom formatu.' });
     return;
   }
-  aiKeysRepository.saveKeys(data);
-  getStatus(req, res);
+
+  // ID-jevi prethodnih odgovora važe samo za režim u kome su nastali.
+  if (data.mode && data.mode !== aiSettingsRepository.getSettings().mode) {
+    clearConversations();
+  }
+  aiSettingsRepository.saveSettings(data);
+  getSettings(req, res);
 };
 
-export const settingsController = { requireLocal, getStatus, saveKeys };
+export const settingsController = { requireLocal, getSettings, saveSettings };

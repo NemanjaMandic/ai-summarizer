@@ -11,6 +11,11 @@ export const chatSchema = z.object({
   conversationId: z.uuid(),
 });
 
+// local: besplatan LLaMA model na istom računaru (Ollama)
+// api: OpenAI za chatbot i Hugging Face za sumarizaciju, naplaćuje se
+// demo: unapred pripremljeni odgovori, bez AI modela
+export const AI_MODES = ['local', 'api', 'demo'] as const;
+
 const aiKeySchema = z
   .string()
   .trim()
@@ -18,7 +23,8 @@ const aiKeySchema = z
   .regex(/^[\x21-\x7e]+$/)
   .optional();
 
-export const aiKeysSchema = z.object({
+export const aiSettingsSchema = z.object({
+  mode: z.enum(AI_MODES).optional(),
   openaiApiKey: aiKeySchema,
   hfToken: aiKeySchema,
 });

@@ -2,8 +2,8 @@
 
 Demo prodavnica tehnike sa dve AI funkcije:
 
-- **Chatbot** odgovara na pitanja o proizvodima i pravilima prodavnice (OpenAI, `gpt-6-luna`).
-- **Sumarizacija recenzija** izdvaja prednosti i mane proizvoda (LLaMA 3.1 8B Instruct preko Hugging Face).
+- **Chatbot** odgovara na pitanja o proizvodima i pravilima prodavnice.
+- **Sumarizacija recenzija** izdvaja prednosti i mane proizvoda.
 
 Proizvodi, recenzije i sama prodavnica su izmišljeni.
 
@@ -38,14 +38,39 @@ Potrebni su [Bun](https://bun.sh) i MySQL.
 
    Prodavnica je na http://localhost:5173, a server na http://localhost:1389.
 
-## AI ključevi
+## Odakle stižu AI odgovori
 
-Prodavnica radi i bez ključeva, a chatbot i sumarizacija tada javljaju da AI nije podešen.
+Režim se bira na stranici **AI podešavanja** (http://localhost:5173/settings) i važi odmah.
 
-Ključevi se unose na stranici **AI podešavanja** (http://localhost:5173/settings) i važe odmah, bez ponovnog pokretanja. Čuvaju se samo na serveru, u fajlu `packages/server/.ai-keys.json`, koji ne ide u git. Sajt ih nikada ne vraća u browser. Mogu da se upišu i u `.env`, ali ključ unet na sajtu ima prednost.
+| Režim                        | Chatbot               | Sumarizacija          | Cena                 |
+| ---------------------------- | --------------------- | --------------------- | -------------------- |
+| Lokalni model (podrazumevan) | LLaMA 3.1 8B          | LLaMA 3.1 8B          | besplatno            |
+| OpenAI i Hugging Face        | `gpt-6-luna`          | LLaMA 3.1 8B Instruct | plaća se po upotrebi |
+| Demo režim                   | pripremljeni odgovori | izdvojeni komentari   | besplatno            |
 
-- OpenAI ključ (chatbot): https://platform.openai.com/api-keys
-- Hugging Face token (sumarizacija), sa dozvolom „Inference Providers“: https://huggingface.co/settings/tokens
+### Lokalni model
+
+1. Instaliraj [Ollama](https://ollama.com/download).
+2. Preuzmi model, oko 5 GB:
+
+   ```bash
+   ollama pull llama3.1:8b
+   ```
+
+Potrebno je bar 8 GB slobodne memorije. Bez grafičke kartice prvi odgovor može da traje i pola minuta.
+
+### OpenAI i Hugging Face
+
+Potrebni su ključevi i kredit na oba naloga:
+
+- OpenAI ključ: https://platform.openai.com/api-keys
+- Hugging Face token, sa dozvolom „Inference Providers“: https://huggingface.co/settings/tokens
+
+Ključevi uneti na sajtu čuvaju se samo na serveru, u fajlu `packages/server/.ai-settings.json`, koji ne ide u git. Sajt ih nikada ne vraća u browser. Mogu da se upišu i u `.env`, ali ključ unet na sajtu ima prednost.
+
+### Demo režim
+
+Ne poziva nijedan AI model. Svaki odgovor i sažetak je na sajtu označen kao simuliran.
 
 ## Testovi
 
@@ -54,8 +79,8 @@ cd packages/server
 bun run test
 ```
 
-Testovi koriste lažne OpenAI, Hugging Face i Prisma klijente, pa ne traže ni ključeve ni bazu.
+Testovi koriste lažne OpenAI, Ollama, Hugging Face i Prisma klijente, pa ne traže ni ključeve, ni model, ni bazu.
 
 ## Promena modela
 
-Modeli se menjaju u `.env` fajlu, preko `OPENAI_CHAT_MODEL` i `HF_SUMMARY_MODEL`. Chatbot isključuje razmišljanje modela (`reasoning.effort: none`), pa izabrani OpenAI model mora to da podržava.
+Modeli se menjaju u `.env` fajlu, preko `LOCAL_MODEL`, `OPENAI_CHAT_MODEL` i `HF_SUMMARY_MODEL`. Chatbot isključuje razmišljanje modela (`reasoning.effort: none`), pa izabrani OpenAI model mora to da podržava.

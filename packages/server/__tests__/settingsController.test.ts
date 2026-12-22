@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { settingsController } from '../controllers/settingsController';
+import { getLastResponseId, setLastResponseId } from '../repositories/conversation';
 
 jest.mock('fs');
 
@@ -27,25 +28,40 @@ describe('Settings Controller Unit Tests', () => {
 
   it('treba da sacuva kljuceve, a da vrati samo njihov status', () => {
     const res = createResponse();
-    settingsController.saveKeys({ body: { openaiApiKey: ' sk-tajna ' } } as Request, res);
+    settingsController.saveSettings({ body: { openaiApiKey: ' sk-tajna ' } } as Request, res);
 
     expect(JSON.parse(savedFile!)).toEqual({ openaiApiKey: 'sk-tajna' });
-    expect(res.json).toHaveBeenCalledWith({ chatbot: true, summaries: false });
+    expect(res.json).toHaveBeenCalledWith({
+      mode: 'local',
+      hasOpenaiApiKey: true,
+      hasHfToken: false,
+    });
   });
 
   it('treba da zadrzi postojeci kljuc kada se unosi samo drugi', () => {
-    settingsController.saveKeys({ body: { openaiApiKey: 'sk-1' } } as Request, createResponse());
-    settingsController.saveKeys({ body: { hfToken: 'hf-1' } } as Request, createResponse());
+    settingsController.saveSettings(
+      { body: { openaiApiKey: 'sk-1' } } as Request,
+      createResponse(),
+    );
+    settingsController.saveSettings({ body: { hfToken: 'hf-1' } } as Request, createResponse());
 
     expect(JSON.parse(savedFile!)).toEqual({ openaiApiKey: 'sk-1', hfToken: 'hf-1' });
   });
 
   it('treba da odbije neispravan unos', () => {
     const res = createResponse();
-    settingsController.saveKeys({ body: { openaiApiKey: 'dva dela' } } as Request, res);
+    settingsController.saveSettings({ body: { openaiApiKey: 'dva dela' } } as Request, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(savedFile).toBeUndefined();
+  });
+
+  it('treba da zaboravi razgovore kada se promeni rezim', () => {
+    setLastResponseId('sesija', 'resp-1');
+    settingsController.saveSettings({ body: { mode: 'demo' } } as Request, createResponse());
+
+    expect(JSON.parse(savedFile!)).toEqual({ mode: 'demo' });
+    expect(getLastResponseId('sesija')).toBeNull();
   });
 
   it('treba da dozvoli izmenu samo sa istog racunara', () => {

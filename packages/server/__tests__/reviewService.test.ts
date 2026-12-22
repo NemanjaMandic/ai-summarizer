@@ -3,13 +3,13 @@ import { type DeepMockProxy, mockReset } from 'jest-mock-extended';
 import { mockChatCompletion } from '../__mocks__/@huggingface/inference';
 import { reviewController } from '../controllers/reviewController';
 import type { PrismaClient, Product, Review, Summary } from '../generated/prisma';
-import { aiKeysRepository } from '../repositories/aiKeys';
+import { aiSettingsRepository } from '../repositories/aiSettings';
 import { prisma } from '../repositories/prisma';
 import { reviewService } from '../services/review';
 
 jest.mock('../repositories/prisma');
-jest.mock('../repositories/aiKeys', () => ({
-  aiKeysRepository: { getKeys: jest.fn() },
+jest.mock('../repositories/aiSettings', () => ({
+  aiSettingsRepository: { getSettings: jest.fn() },
 }));
 
 const prismaMock = prisma as unknown as DeepMockProxy<PrismaClient>;
@@ -30,8 +30,8 @@ describe('Review Service Aggregation Tests', () => {
   beforeEach(() => {
     mockReset(prismaMock);
     jest
-      .mocked(aiKeysRepository.getKeys)
-      .mockReturnValue({ openaiApiKey: 'test-key', hfToken: 'test-token' });
+      .mocked(aiSettingsRepository.getSettings)
+      .mockReturnValue({ mode: 'api', openaiApiKey: 'test-key', hfToken: 'test-token' });
     mockChatCompletion.mockReset();
     prismaMock.review.findMany.mockResolvedValue([
       createReview(1, 5, 'Odlican ekran.'),
@@ -64,7 +64,7 @@ describe('Review Service Aggregation Tests', () => {
     });
     expect(payload.messages[0].content).toContain('3.7 out of 5, based on 3 ratings');
     expect(payload.messages[1].content).toBe('Odlican ekran.\n\nBaterija je slaba.');
-    expect(result).toBe(summary);
+    expect(result).toEqual({ summary, simulated: false });
   });
 
   it('treba da sacuva sazetak na 7 dana', async () => {
@@ -81,8 +81,22 @@ describe('Review Service Aggregation Tests', () => {
   it('treba da vrati sacuvani sazetak bez poziva modela', async () => {
     prismaMock.summary.findFirst.mockResolvedValueOnce({ content: 'Sacuvano' } as Summary);
 
-    expect(await reviewService.summarizeReviews(productId)).toBe('Sacuvano');
+    expect(await reviewService.summarizeReviews(productId)).toEqual({
+      summary: 'Sacuvano',
+      simulated: false,
+    });
     expect(mockChatCompletion).not.toHaveBeenCalled();
+  });
+
+  it('treba da u demo rezimu vrati oznacen sazetak i ne sacuva ga', async () => {
+    jest.mocked(aiSettingsRepository.getSettings).mockReturnValue({ mode: 'demo' });
+
+    const result = await reviewService.summarizeReviews(productId);
+
+    expect(result.simulated).toBe(true);
+    expect(result.summary).toContain('Odlican ekran.');
+    expect(mockChatCompletion).not.toHaveBeenCalled();
+    expect(prismaMock.summary.upsert).not.toHaveBeenCalled();
   });
 
   it('ne treba da sacuva prazan odgovor modela', async () => {

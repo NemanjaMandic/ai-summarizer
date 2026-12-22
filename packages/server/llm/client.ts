@@ -1,20 +1,23 @@
 import { InferenceClient } from '@huggingface/inference';
 import OpenAI from 'openai';
-import { aiKeysRepository } from '../repositories/aiKeys';
+import { aiSettingsRepository } from '../repositories/aiSettings';
 import { AiNotConfiguredError } from '../utils/aiError';
+import { localClient } from './localClient';
 
 export const CHAT_MODEL = process.env.OPENAI_CHAT_MODEL || 'gpt-6-luna';
 export const SUMMARY_MODEL = process.env.HF_SUMMARY_MODEL || 'meta-llama/Llama-3.1-8B-Instruct';
 
+const isLocal = () => aiSettingsRepository.getSettings().mode === 'local';
+
 // Ključevi mogu da se unesu dok server radi, pa se klijent pravi pri svakom pozivu.
 const createOpenAiClient = () => {
-  const { openaiApiKey } = aiKeysRepository.getKeys();
+  const { openaiApiKey } = aiSettingsRepository.getSettings();
   if (!openaiApiKey) throw new AiNotConfiguredError();
   return new OpenAI({ apiKey: openaiApiKey });
 };
 
 const createInferenceClient = () => {
-  const { hfToken } = aiKeysRepository.getKeys();
+  const { hfToken } = aiSettingsRepository.getSettings();
   if (!hfToken) throw new AiNotConfiguredError();
   return new InferenceClient(hfToken);
 };
@@ -53,6 +56,16 @@ const generateText = async ({
   instructions,
   previousResponseId,
 }: GenerateTextOptions): Promise<ChatResponse> => {
+  if (isLocal()) {
+    return localClient.generateText({
+      prompt,
+      instructions,
+      temperature,
+      maxTokens,
+      previousResponseId,
+    });
+  }
+
   const response = await createOpenAiClient().responses.create({
     model,
     input: prompt,
@@ -75,6 +88,16 @@ const summarizeReviews = async ({
   temperature = 0.2,
   maxTokens = 500,
 }: SummarizeOptions): Promise<string> => {
+  if (isLocal()) {
+    const { text } = await localClient.generateText({
+      prompt: reviews,
+      instructions,
+      temperature,
+      maxTokens,
+    });
+    return text;
+  }
+
   const chatCompletion = await createInferenceClient().chatCompletion({
     model: SUMMARY_MODEL,
     messages: [

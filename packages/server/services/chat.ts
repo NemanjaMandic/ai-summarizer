@@ -1,9 +1,11 @@
 import { readFileSync } from 'fs';
 import path from 'path';
-import { CHAT_MODEL, llmClient } from '../llm/client';
+import { llmClient } from '../llm/client';
 import template from '../llm/prompts/chat.txt';
+import { aiSettingsRepository } from '../repositories/aiSettings';
 import { conversationRepository } from '../repositories/conversation';
 import { type ProductWithRating, productRepository } from '../repositories/product';
+import { demoService } from './demo';
 
 const storeInfo = readFileSync(
   path.join(__dirname, '..', 'llm', 'prompts', 'StoreInstructions.md'),
@@ -13,8 +15,8 @@ const storeInfo = readFileSync(
 const instructions = template.replace('{{storeBot}}', () => storeInfo);
 
 type ChatResponse = {
-  id: string;
   message: string;
+  simulated: boolean;
 };
 
 const formatProduct = ({
@@ -34,8 +36,11 @@ const formatProduct = ({
 const sendMessage = async (prompt: string, conversationId: string): Promise<ChatResponse> => {
   const products = await productRepository.getProducts();
 
+  if (aiSettingsRepository.getSettings().mode === 'demo') {
+    return { message: demoService.answer(prompt, products), simulated: true };
+  }
+
   const response = await llmClient.generateText({
-    model: CHAT_MODEL,
     instructions: instructions.replace('{{products}}', () =>
       products.map(formatProduct).join('\n'),
     ),
@@ -48,8 +53,8 @@ const sendMessage = async (prompt: string, conversationId: string): Promise<Chat
   conversationRepository.setLastResponseId(conversationId, response.id);
 
   return {
-    id: response.id,
     message: response.text,
+    simulated: false,
   };
 };
 

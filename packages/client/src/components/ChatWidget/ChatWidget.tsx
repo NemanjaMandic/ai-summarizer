@@ -10,7 +10,7 @@ export const ChatWidget = () => {
       {/* Prozor ostaje montiran i kada je zatvoren, da se razgovor ne bi izgubio. */}
       <section
         aria-label="AI asistent"
-        className={`fixed inset-x-4 top-4 bottom-24 z-20 flex-col overflow-hidden rounded-2xl border bg-background shadow-xl sm:left-auto sm:top-auto sm:h-[34rem] sm:max-h-[calc(100dvh-8rem)] sm:w-96 ${isOpen ? 'flex' : 'hidden'}`}
+        className={`fixed inset-x-4 top-4 bottom-24 z-20 flex-col overflow-hidden rounded-2xl border bg-background shadow-xl sm:left-auto sm:top-auto sm:h-[40rem] sm:max-h-[calc(100dvh-8rem)] sm:w-96 ${isOpen ? 'flex' : 'hidden'}`}
       >
         <div className="border-b px-4 py-3">
           <h2 className="font-semibold">AI asistent</h2>

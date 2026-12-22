@@ -1,6 +1,7 @@
 import { HiSparkles } from 'react-icons/hi2';
 import ReactMarkdown from 'react-markdown';
 import { useQueryClient } from '@tanstack/react-query';
+import { SimulatedLabel } from '@/components/SimulatedLabel';
 import { Button } from '@/components/ui/button';
 import { getApiErrorMessage } from '@/lib/apiError';
 import { formatDate } from '@/lib/format';
@@ -19,6 +20,7 @@ export const ReviewList = ({ productId }: ReviewListProps) => {
 
   const {
     mutate,
+    data: result,
     isPending,
     error: summarizeError,
   } = useSummarizeReviewsMutationApi(productId, {
@@ -37,20 +39,25 @@ export const ReviewList = ({ productId }: ReviewListProps) => {
     return <div>Ovaj proizvod još nema recenzija.</div>;
   }
 
+  // Simuliran sažetak se ne čuva na serveru, pa se uzima iz odgovora na zahtev.
+  const summary = reviewData.summary ?? result?.summary;
+  const isSimulated = !reviewData.summary && result?.simulated;
+
   return (
     <div>
       <div className="mb-6">
-        {reviewData.summary ? (
+        {summary ? (
           <div className="rounded-xl bg-blue-50 p-5">
             <h3 className="mb-2 flex items-center gap-2 font-semibold">
               <HiSparkles className="text-blue-600" /> AI sažetak recenzija
+              {isSimulated && <SimulatedLabel>Simuliran sažetak</SimulatedLabel>}
             </h3>
             <div className="markdown">
-              <ReactMarkdown>{reviewData.summary}</ReactMarkdown>
+              <ReactMarkdown>{summary}</ReactMarkdown>
             </div>
           </div>
         ) : (
-          <Button disabled={isPending} onClick={() => mutate({})} className="cursor-pointer">
+          <Button disabled={isPending} onClick={() => mutate()} className="cursor-pointer">
             <HiSparkles /> Sumiraj recenzije
           </Button>
         )}

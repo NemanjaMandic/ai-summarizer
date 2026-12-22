@@ -51,8 +51,7 @@ const summarizeReviews = async (req: Request, res: Response) => {
   }
 
   try {
-    const summary = await reviewService.summarizeReviews(productId);
-    res.json({ summary });
+    res.json(await reviewService.summarizeReviews(productId));
   } catch (error) {
     sendAiError(res, error);
   }

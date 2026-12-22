@@ -12,8 +12,8 @@ const sendMessage = async (req: Request, res: Response) => {
 
   try {
     const { prompt, conversationId } = parseResult.data;
-    const response = await chatService.sendMessage(prompt, conversationId);
-    return res.status(200).json({ message: response.message });
+    const { message, simulated } = await chatService.sendMessage(prompt, conversationId);
+    return res.status(200).json({ message, simulated });
   } catch (error) {
     return sendAiError(res, error);
   }

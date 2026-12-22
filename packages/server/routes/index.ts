@@ -16,8 +16,8 @@ router.get('/api/products/:id/reviews', reviewController.getReviews);
 
 router.post('/api/products/:id/reviews/summarize', reviewController.summarizeReviews);
 
-router.get('/api/settings/ai-keys', settingsController.getStatus);
+router.get('/api/settings/ai', settingsController.getSettings);
 
-router.put('/api/settings/ai-keys', settingsController.requireLocal, settingsController.saveKeys);
+router.put('/api/settings/ai', settingsController.requireLocal, settingsController.saveSettings);
 
 export default router;
