@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import z from 'zod';
 import { chatSchema } from '../constants';
 import { chatService } from '../services/chat';
+import { sendAiError } from '../utils/aiError';
 
 const sendMessage = async (req: Request, res: Response) => {
   const parseResult = chatSchema.safeParse(req.body);
@@ -10,15 +11,11 @@ const sendMessage = async (req: Request, res: Response) => {
   }
 
   try {
-    const { prompt, conversationId } = req.body;
+    const { prompt, conversationId } = parseResult.data;
     const response = await chatService.sendMessage(prompt, conversationId);
-    res.json({ message: response.message });
+    return res.status(200).json({ message: response.message });
   } catch (error) {
-    const errorMessage =
-      error && typeof error === 'object' && 'message' in error
-        ? (error as { message: string }).message
-        : 'Something went wrong';
-    res.status(500).json({ error: errorMessage });
+    return sendAiError(res, error);
   }
 };
 

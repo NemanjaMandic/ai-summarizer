@@ -1,12 +1,21 @@
-import { ChatBot } from './components/ChatBot';
-import { ReviewList } from './components/reviews/ReviewList';
+import { BrowserRouter, Route, Routes } from 'react-router';
+import { ChatWidget } from './components/ChatWidget';
+import { Header } from './components/Header';
+import { CatalogPage } from './pages/CatalogPage';
+import { ProductPage } from './pages/ProductPage';
 
 function App() {
   return (
-    <div className="p-4 h-screen">
-      <ReviewList productId={1} />
-      <ChatBot />
-    </div>
+    <BrowserRouter>
+      <Header />
+      <main className="mx-auto max-w-6xl px-4 pt-8 pb-24">
+        <Routes>
+          <Route path="/products/:id" element={<ProductPage />} />
+          <Route path="*" element={<CatalogPage />} />
+        </Routes>
+      </main>
+      <ChatWidget />
+    </BrowserRouter>
   );
 }
 

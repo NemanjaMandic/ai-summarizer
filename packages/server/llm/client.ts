@@ -1,9 +1,13 @@
 import { InferenceClient } from '@huggingface/inference';
 import OpenAI from 'openai';
-import summarizePrompt from './prompts/summarize-reviews.txt';
 
+export const CHAT_MODEL = process.env.OPENAI_CHAT_MODEL || 'gpt-4o-mini';
+export const SUMMARY_MODEL = process.env.HF_SUMMARY_MODEL || 'meta-llama/Llama-3.1-8B-Instruct';
+
+// The SDK throws at startup without a key. With a placeholder the store still works and only
+// the AI requests fail.
 export const openAiClient = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+  apiKey: process.env.OPENAI_API_KEY || 'missing-key',
 });
 
 const inferenceClient = new InferenceClient(process.env.HF_TOKEN);
@@ -14,7 +18,7 @@ type GenerateTextOptions = {
   temperature?: number;
   maxTokens?: number;
   instructions?: string;
-  previousResponseId?: string;
+  previousResponseId?: string | null;
 };
 
 type ChatResponse = {
@@ -22,8 +26,20 @@ type ChatResponse = {
   text: string;
 };
 
+type SummarizeOptions = {
+  instructions: string;
+  reviews: string;
+  temperature?: number;
+  maxTokens?: number;
+};
+
+// Models newer than the GPT-4 family reason before answering, which would use up
+// max_output_tokens, so reasoning is turned off for them and temperature is not sent.
+const getSamplingOptions = (model: string, temperature: number) =>
+  model.startsWith('gpt-4') ? { temperature } : { reasoning: { effort: 'none' as const } };
+
 const generateText = async ({
-  model = 'gpt-4.1',
+  model = CHAT_MODEL,
   prompt,
   temperature = 0.2,
   maxTokens = 300,
@@ -33,10 +49,10 @@ const generateText = async ({
   const response = await openAiClient.responses.create({
     model,
     input: prompt,
-    temperature,
     instructions,
     previous_response_id: previousResponseId,
     max_output_tokens: maxTokens,
+    ...getSamplingOptions(model, temperature),
   });
 
   return {
@@ -45,23 +61,23 @@ const generateText = async ({
   };
 };
 
-const summarizeReviews = async (reviews: string) => {
+const summarizeReviews = async ({
+  instructions,
+  reviews,
+  temperature = 0.2,
+  maxTokens = 500,
+}: SummarizeOptions): Promise<string> => {
   const chatCompletion = await inferenceClient.chatCompletion({
-    model: 'meta-llama/Llama-3.1-8B-Instruct:sambanova',
+    model: SUMMARY_MODEL,
     messages: [
-      {
-        role: 'system',
-        content:
-          ' Summarize the following reviews into a short, \n  concise paragraph highlighting the main points, \n  both positive and negative:',
-      },
-      {
-        role: 'user',
-        content: reviews,
-      },
+      { role: 'system', content: instructions },
+      { role: 'user', content: reviews },
     ],
+    temperature,
+    max_tokens: maxTokens,
   });
 
-  return chatCompletion.choices[0]?.message.content || '';
+  return chatCompletion.choices[0]?.message.content?.trim() || '';
 };
 
 export const llmClient = {

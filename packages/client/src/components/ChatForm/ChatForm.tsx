@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { FaArrowUp } from 'react-icons/fa';
 import axios from 'axios';
+import { getApiErrorMessage } from '@/lib/apiError';
 import norificationSound from '../../assets/sounds/notification.mp3';
 import popSound from '../../assets/sounds/pop.mp3';
 import type { ChatResponse } from '../ChatBot/types';
@@ -38,16 +39,8 @@ export const ChatForm = ({ setMessages, setIsBotTyping, setError }: ChatFormProp
       setError(null);
       notificationAudio.play();
     } catch (error: unknown) {
-      if (axios.isAxiosError(error)) {
-        setError(error.message);
-        console.error('Error sending message:', error);
-      } else if (error instanceof Error) {
-        setError(error.message);
-        console.error('Error sending message:', error);
-      } else {
-        setError('An unknown error occurred.');
-        console.error('Error sending message:', error);
-      }
+      setError(getApiErrorMessage(error, 'Poruka nije poslata. Pokušajte ponovo.'));
+      console.error('Error sending message:', error);
     } finally {
       setIsBotTyping(false);
     }
@@ -71,12 +64,12 @@ export const ChatForm = ({ setMessages, setIsBotTyping, setError }: ChatFormProp
           maxLength: 1000,
           validate: (value) => value.trim().length > 0,
         })}
-        autoFocus
         className="w-full border-0 focus:outline-none resize-none"
-        placeholder="Ask anything"
+        placeholder="Postavite pitanje"
+        aria-label="Poruka"
         maxLength={1000}
       />
-      <Button className="rounded-full" size="icon" disabled={!isValid}>
+      <Button className="rounded-full" size="icon" aria-label="Pošalji" disabled={!isValid}>
         <FaArrowUp />
       </Button>
     </form>

@@ -1,28 +1,47 @@
 import { readFileSync } from 'fs';
 import path from 'path';
-import { llmClient } from '../llm/client';
+import { CHAT_MODEL, llmClient } from '../llm/client';
 import template from '../llm/prompts/chat.txt';
 import { conversationRepository } from '../repositories/conversation';
+import { type ProductWithRating, productRepository } from '../repositories/product';
 
-const parkInfo = readFileSync(
-  path.join(__dirname, '..', '/llm/prompts', 'WonderWorld.md'),
+const storeInfo = readFileSync(
+  path.join(__dirname, '..', 'llm', 'prompts', 'StoreInstructions.md'),
   'utf-8',
 );
 
-const instructions = template.replace('{{reviews}}', parkInfo);
+const instructions = template.replace('{{storeBot}}', () => storeInfo);
 
 type ChatResponse = {
   id: string;
   message: string;
 };
 
+const formatProduct = ({
+  name,
+  price,
+  description,
+  averageRating,
+  reviewCount,
+}: ProductWithRating) => {
+  const rating =
+    averageRating === null
+      ? 'no ratings yet'
+      : `rated ${averageRating.toFixed(1)}/5 by ${reviewCount} customers`;
+  return `- **${name}**: ${price} RSD, ${rating}. ${description ?? ''}`.trim();
+};
+
 const sendMessage = async (prompt: string, conversationId: string): Promise<ChatResponse> => {
+  const products = await productRepository.getProducts();
+
   const response = await llmClient.generateText({
-    model: 'gpt-4o-mini',
-    instructions,
-    prompt: prompt,
+    model: CHAT_MODEL,
+    instructions: instructions.replace('{{products}}', () =>
+      products.map(formatProduct).join('\n'),
+    ),
+    prompt,
     temperature: 0.2,
-    maxTokens: 100,
+    maxTokens: 300,
     previousResponseId: conversationRepository.getLastResponseId(conversationId),
   });
 

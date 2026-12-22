@@ -1,6 +1,9 @@
 import { HiSparkles } from 'react-icons/hi2';
+import ReactMarkdown from 'react-markdown';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { getApiErrorMessage } from '@/lib/apiError';
+import { formatDate } from '@/lib/format';
 import { RenderSkeleton } from '../RenderSkeleton';
 import { ReviewSkeleton } from '../ReviewSkeleton/ReviewSkeleton';
 import { StarRating } from '../StarRating';
@@ -17,66 +20,63 @@ export const ReviewList = ({ productId }: ReviewListProps) => {
   const {
     mutate,
     isPending,
-    isError: isSummarizeError,
-    data: summarizeData,
+    error: summarizeError,
   } = useSummarizeReviewsMutationApi(productId, {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reviews', productId] }),
   });
 
-  if (!reviewData?.reviews.length) {
-    return null;
+  if (isLoading) {
+    return <RenderSkeleton />;
   }
 
-  console.log('isSummarizeError', isSummarizeError);
-  console.log('summarizeData', summarizeData);
+  if (isGetReviewsError) {
+    return <div className="text-red-600">Recenzije trenutno ne mogu da se učitaju.</div>;
+  }
+
+  if (!reviewData?.reviews.length) {
+    return <div>Ovaj proizvod još nema recenzija.</div>;
+  }
+
   return (
     <div>
-      <div className="mb-5">
-        {reviewData?.summary ? (
-          <div className="p-4 bg-gray-100 rounded">
-            <h3 className="font-semibold mb-2">Review Summary</h3>
-            <p>{reviewData.summary}</p>
+      <div className="mb-6">
+        {reviewData.summary ? (
+          <div className="rounded-xl bg-blue-50 p-5">
+            <h3 className="mb-2 flex items-center gap-2 font-semibold">
+              <HiSparkles className="text-blue-600" /> AI sažetak recenzija
+            </h3>
+            <div className="markdown">
+              <ReactMarkdown>{reviewData.summary}</ReactMarkdown>
+            </div>
           </div>
         ) : (
-          <>
-            <Button
-              disabled={isLoading || isPending || !!reviewData?.summary}
-              onClick={() => mutate({})}
-              className="cursor-pointer"
-            >
-              <HiSparkles /> Summarize
-            </Button>
-          </>
+          <Button disabled={isPending} onClick={() => mutate({})} className="cursor-pointer">
+            <HiSparkles /> Sumiraj recenzije
+          </Button>
         )}
         {isPending && (
-          <div className="py-3 w-full">
+          <div className="w-full py-3">
             <ReviewSkeleton />
           </div>
         )}
-        {isSummarizeError && (
-          <div className="text-red-500 mt-2">Could not summarize reviews. Please try again.</div>
+        {summarizeError && (
+          <div className="mt-2 text-red-600">
+            {getApiErrorMessage(summarizeError, 'Sažetak nije napravljen. Pokušajte ponovo.')}
+          </div>
         )}
       </div>
 
-      <div className="flex flex-col gap-5">
-        {isLoading && <RenderSkeleton />}
-
-        {isGetReviewsError && <div className="text-red-500">Could not fetch reviews.</div>}
-
-        {reviewData && !isLoading && reviewData.reviews.length === 0 && (
-          <div>No reviews available.</div>
-        )}
-
-        {reviewData?.reviews.map((review) => (
-          <div key={review.id} className="border p-4 mb-4 rounded">
-            <div className="font-semibold">{review.author}</div>
-            <div className="text-sm text-gray-500">
-              {new Date(review.createdAt).toLocaleDateString()}
+      <div className="flex flex-col gap-4">
+        {reviewData.reviews.map((review) => (
+          <div key={review.id} className="rounded-xl border p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <div className="font-semibold">{review.author}</div>
+              <div className="text-sm text-gray-500">{formatDate(review.createdAt)}</div>
             </div>
             <div className="mt-2">
               <StarRating value={review.rating} />
             </div>
-            <div className="py-2">{review.content}</div>
+            <div className="pt-2">{review.content}</div>
           </div>
         ))}
       </div>

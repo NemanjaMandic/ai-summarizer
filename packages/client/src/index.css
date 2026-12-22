@@ -118,3 +118,16 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Tailwind uklanja stil listi, pa ga vraćamo za tekst koji generiše AI. */
+@layer components {
+  .markdown > * + * {
+    @apply mt-2;
+  }
+  .markdown ul {
+    @apply list-disc pl-5;
+  }
+  .markdown ol {
+    @apply list-decimal pl-5;
+  }
+}
