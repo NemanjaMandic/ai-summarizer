@@ -37,11 +37,9 @@ export const sendAiError = (res: Response, error: unknown) => {
       return res.status(429).json({ error: 'Server je trenutno preopterećen. Pokušajte kasnije.' });
     case 401:
     case 403:
-      return res
-        .status(503)
-        .json({
-          error: 'AI ključ nije ispravan ili nema potrebnu dozvolu. Proverite „AI podešavanja“.',
-        });
+      return res.status(503).json({
+        error: 'AI ključ nije ispravan ili nema potrebnu dozvolu. Proverite „AI podešavanja“.',
+      });
     default:
       return res.status(500).json({ error: 'Interna greška na serveru.' });
   }
