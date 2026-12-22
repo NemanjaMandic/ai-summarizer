@@ -10,6 +10,9 @@ export const Header = () => {
         <span className="hidden text-sm text-muted-foreground sm:inline">
           Demo prodavnica tehnike
         </span>
+        <Link to="/settings" className="ml-auto text-sm hover:underline">
+          AI podešavanja
+        </Link>
       </div>
     </header>
   );

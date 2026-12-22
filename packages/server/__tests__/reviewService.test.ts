@@ -3,10 +3,14 @@ import { type DeepMockProxy, mockReset } from 'jest-mock-extended';
 import { mockChatCompletion } from '../__mocks__/@huggingface/inference';
 import { reviewController } from '../controllers/reviewController';
 import type { PrismaClient, Product, Review, Summary } from '../generated/prisma';
+import { aiKeysRepository } from '../repositories/aiKeys';
 import { prisma } from '../repositories/prisma';
 import { reviewService } from '../services/review';
 
 jest.mock('../repositories/prisma');
+jest.mock('../repositories/aiKeys', () => ({
+  aiKeysRepository: { getKeys: jest.fn() },
+}));
 
 const prismaMock = prisma as unknown as DeepMockProxy<PrismaClient>;
 
@@ -25,6 +29,9 @@ const createReview = (id: number, rating: number, content: string | null): Revie
 describe('Review Service Aggregation Tests', () => {
   beforeEach(() => {
     mockReset(prismaMock);
+    jest
+      .mocked(aiKeysRepository.getKeys)
+      .mockReturnValue({ openaiApiKey: 'test-key', hfToken: 'test-token' });
     mockChatCompletion.mockReset();
     prismaMock.review.findMany.mockResolvedValue([
       createReview(1, 5, 'Odlican ekran.'),

@@ -1,16 +1,23 @@
 import { InferenceClient } from '@huggingface/inference';
 import OpenAI from 'openai';
+import { aiKeysRepository } from '../repositories/aiKeys';
+import { AiNotConfiguredError } from '../utils/aiError';
 
-export const CHAT_MODEL = process.env.OPENAI_CHAT_MODEL || 'gpt-4o-mini';
+export const CHAT_MODEL = process.env.OPENAI_CHAT_MODEL || 'gpt-6-luna';
 export const SUMMARY_MODEL = process.env.HF_SUMMARY_MODEL || 'meta-llama/Llama-3.1-8B-Instruct';
 
-// The SDK throws at startup without a key. With a placeholder the store still works and only
-// the AI requests fail.
-export const openAiClient = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY || 'missing-key',
-});
+// Ključevi mogu da se unesu dok server radi, pa se klijent pravi pri svakom pozivu.
+const createOpenAiClient = () => {
+  const { openaiApiKey } = aiKeysRepository.getKeys();
+  if (!openaiApiKey) throw new AiNotConfiguredError();
+  return new OpenAI({ apiKey: openaiApiKey });
+};
 
-const inferenceClient = new InferenceClient(process.env.HF_TOKEN);
+const createInferenceClient = () => {
+  const { hfToken } = aiKeysRepository.getKeys();
+  if (!hfToken) throw new AiNotConfiguredError();
+  return new InferenceClient(hfToken);
+};
 
 type GenerateTextOptions = {
   model?: string;
@@ -33,10 +40,10 @@ type SummarizeOptions = {
   maxTokens?: number;
 };
 
-// Models newer than the GPT-4 family reason before answering, which would use up
-// max_output_tokens, so reasoning is turned off for them and temperature is not sent.
-const getSamplingOptions = (model: string, temperature: number) =>
-  model.startsWith('gpt-4') ? { temperature } : { reasoning: { effort: 'none' as const } };
+// Newer models reason before answering, which would use up max_output_tokens, and they accept
+// temperature only when reasoning is off. The GPT-4 family has no reasoning option.
+const getReasoningOptions = (model: string) =>
+  model.startsWith('gpt-4') ? {} : { reasoning: { effort: 'none' as const } };
 
 const generateText = async ({
   model = CHAT_MODEL,
@@ -46,13 +53,14 @@ const generateText = async ({
   instructions,
   previousResponseId,
 }: GenerateTextOptions): Promise<ChatResponse> => {
-  const response = await openAiClient.responses.create({
+  const response = await createOpenAiClient().responses.create({
     model,
     input: prompt,
     instructions,
     previous_response_id: previousResponseId,
     max_output_tokens: maxTokens,
-    ...getSamplingOptions(model, temperature),
+    temperature,
+    ...getReasoningOptions(model),
   });
 
   return {
@@ -67,7 +75,7 @@ const summarizeReviews = async ({
   temperature = 0.2,
   maxTokens = 500,
 }: SummarizeOptions): Promise<string> => {
-  const chatCompletion = await inferenceClient.chatCompletion({
+  const chatCompletion = await createInferenceClient().chatCompletion({
     model: SUMMARY_MODEL,
     messages: [
       { role: 'system', content: instructions },

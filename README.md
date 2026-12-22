@@ -2,7 +2,7 @@
 
 Demo prodavnica tehnike sa dve AI funkcije:
 
-- **Chatbot** odgovara na pitanja o proizvodima i pravilima prodavnice (OpenAI, `gpt-4o-mini`).
+- **Chatbot** odgovara na pitanja o proizvodima i pravilima prodavnice (OpenAI, `gpt-6-luna`).
 - **Sumarizacija recenzija** izdvaja prednosti i mane proizvoda (LLaMA 3.1 8B Instruct preko Hugging Face).
 
 Proizvodi, recenzije i sama prodavnica su izmišljeni.
@@ -17,7 +17,7 @@ Potrebni su [Bun](https://bun.sh) i MySQL.
    bun install
    ```
 
-2. Napravi `packages/server/.env` po uzoru na `packages/server/.env.example` i upiši vezu ka bazi i ključeve. Bez ključeva prodavnica radi, ali chatbot i sumarizacija vraćaju grešku.
+2. Napravi `packages/server/.env` po uzoru na `packages/server/.env.example` i upiši vezu ka bazi.
 
 3. Pripremi bazu:
 
@@ -38,6 +38,15 @@ Potrebni su [Bun](https://bun.sh) i MySQL.
 
    Prodavnica je na http://localhost:5173, a server na http://localhost:1389.
 
+## AI ključevi
+
+Prodavnica radi i bez ključeva, a chatbot i sumarizacija tada javljaju da AI nije podešen.
+
+Ključevi se unose na stranici **AI podešavanja** (http://localhost:5173/settings) i važe odmah, bez ponovnog pokretanja. Čuvaju se samo na serveru, u fajlu `packages/server/.ai-keys.json`, koji ne ide u git. Sajt ih nikada ne vraća u browser. Mogu da se upišu i u `.env`, ali ključ unet na sajtu ima prednost.
+
+- OpenAI ključ (chatbot): https://platform.openai.com/api-keys
+- Hugging Face token (sumarizacija), sa dozvolom „Inference Providers“: https://huggingface.co/settings/tokens
+
 ## Testovi
 
 ```bash
@@ -49,4 +58,4 @@ Testovi koriste lažne OpenAI, Hugging Face i Prisma klijente, pa ne traže ni k
 
 ## Promena modela
 
-Modeli se menjaju u `.env` fajlu, preko `OPENAI_CHAT_MODEL` i `HF_SUMMARY_MODEL`.
+Modeli se menjaju u `.env` fajlu, preko `OPENAI_CHAT_MODEL` i `HF_SUMMARY_MODEL`. Chatbot isključuje razmišljanje modela (`reasoning.effort: none`), pa izabrani OpenAI model mora to da podržava.

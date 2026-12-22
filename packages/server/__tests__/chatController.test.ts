@@ -3,10 +3,14 @@ import { type DeepMockProxy, mockReset } from 'jest-mock-extended';
 import { mockOpenAICreate } from '../__mocks__/openai';
 import { chatController } from '../controllers/chatController';
 import type { PrismaClient } from '../generated/prisma';
+import { aiKeysRepository } from '../repositories/aiKeys';
 import { clearConversations } from '../repositories/conversation';
 import { prisma } from '../repositories/prisma';
 
 jest.mock('../repositories/prisma');
+jest.mock('../repositories/aiKeys', () => ({
+  aiKeysRepository: { getKeys: jest.fn() },
+}));
 
 const prismaMock = prisma as unknown as DeepMockProxy<PrismaClient>;
 
@@ -22,6 +26,9 @@ describe('Chat Controller Unit Tests', () => {
 
   beforeEach(() => {
     mockReset(prismaMock);
+    jest
+      .mocked(aiKeysRepository.getKeys)
+      .mockReturnValue({ openaiApiKey: 'test-key', hfToken: 'test-token' });
     mockOpenAICreate.mockReset();
     clearConversations();
     jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -65,7 +72,12 @@ describe('Chat Controller Unit Tests', () => {
     await chatController.sendMessage(createRequest({ prompt: 'Zdravo', conversationId }), res);
 
     const payload = mockOpenAICreate.mock.calls[0][0];
-    expect(payload).toMatchObject({ temperature: 0.2, max_output_tokens: 300 });
+    expect(payload).toMatchObject({
+      model: 'gpt-6-luna',
+      temperature: 0.2,
+      max_output_tokens: 300,
+      reasoning: { effort: 'none' },
+    });
     expect(payload.instructions).toContain('24 months for all devices');
     expect(payload.instructions).toContain('**Laptop Vento Air 14**: 94990 RSD, rated 4.3/5');
     expect(payload.instructions).not.toContain('{{');
@@ -101,6 +113,15 @@ describe('Chat Controller Unit Tests', () => {
     expect(res.json).toHaveBeenCalledWith({
       error: 'Server je trenutno preopterećen. Pokušajte kasnije.',
     });
+  });
+
+  it('treba da vrati HTTP 503 bez poziva modela kada kljuc nije unet', async () => {
+    jest.mocked(aiKeysRepository.getKeys).mockReturnValue({});
+
+    await chatController.sendMessage(createRequest({ prompt: 'Zdravo', conversationId }), res);
+
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(mockOpenAICreate).not.toHaveBeenCalled();
   });
 
   it('treba da vrati HTTP 500 bez detalja za ostale greske', async () => {
